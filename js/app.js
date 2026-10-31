@@ -7,7 +7,7 @@
 	const S = (TS.state = {
 		name: "tileset", art: null, artURL: null,
 		objects: [], active: null, selected: new Set(),
-		edit: false, elemMode: "face", elemSel: new Set(),
+		edit: false, elemMode: "face", elemSel: new Set(), gizmo: true,
 		cursor: [0, 0, 0], snap: 1, shade: "art", opacity: 0.55, xray: false, belowZ: false, grid: true,
 		settings: defaultSettings(),
 		autoProcess: true, result: null,
@@ -47,6 +47,8 @@
 		if (s.projection && (s.projection !== S.settings.projection || String(s.isoOrigin) !== String(S.settings.isoOrigin) || s.isoTilt !== S.settings.isoTilt)) {
 			S.settings.projection = s.projection; S.settings.isoOrigin = s.isoOrigin; S.settings.isoTilt = s.isoTilt;
 			syncProjection(); renderer.fit(); zoomLabel();
+			changed(); clearTimeout(processTimer); processNow(); // the output must not keep showing the other projection
+			return;
 		}
 		changed();
 	}
@@ -127,7 +129,7 @@
 		renderer.setArt(img, img.width, img.height);
 		if (S.settings.projection === "iso") S.settings.isoOrigin = TS.Proj.defaultOrigin(img.width);
 		syncProjection();
-		renderer.fit();
+		renderer.fit(); zoomLabel();
 		S.cursor = [Math.round(img.width / 2 / 32) * 32, Math.round(img.height / 2 / 32) * 32, 0];
 		$("exportname").placeholder = S.name;
 		setUnsaved(unsaved);
@@ -189,7 +191,8 @@
 		} else throw new Error("That file is not a Tileset Studio project (.studio.json) or Godot bundle (.export.json).");
 		if (!atlas) throw new Error("That file has no tileset image to show.");
 		const img = await loadImage(atlas);
-		return { id: newRefId(), name: p.name || "reference", w: img.width, h: img.height, atlas, meshes, approx, dx: 0, dy: 0, opacity: 0.5, showArt: true, showModels: true, visible: true };
+		const drawn = p.format === "tileset-studio" ? TS.Proj.of(p.settings) : p.projection && p.projection.type === "iso" ? TS.Proj.iso([0, 0], TS.Proj.tilt(p.projection.tilt)) : TS.Proj.OBLIQUE;
+		return { id: newRefId(), name: p.name || "reference", drawnIn: TS.Proj.chip(drawn), w: img.width, h: img.height, atlas, meshes, approx, dx: 0, dy: 0, opacity: 0.5, showArt: true, showModels: true, visible: true };
 	}
 
 	async function loadRefArt(ref) { renderer.setRefArt(ref.id, await loadImage(ref.atlas)); dirty = true; }
@@ -200,6 +203,8 @@
 		await loadRefArt(ref);
 		refPanel(); markUnsaved(); dirty = true;
 		status(`Added reference "${ref.name}"${ref.approx ? " (from a bundle: models show as outlines)" : ""}. Press ✥ Move under References and drag in the view: it slides across the floor, its height stays locked.`);
+		// Its art is a flat picture in the projection it was drawn in; its models take this project's.
+		if (ref.drawnIn !== TS.Proj.chip(renderer.proj)) toast(`"${ref.name}" was drawn in ${ref.drawnIn} and this project is ${TS.Proj.chip(renderer.proj)}, so its models won't line up with its picture.`, "bad");
 		return ref;
 	}
 
@@ -279,6 +284,7 @@
 		const migrated = TS.Process.migrateKinds(S.objects) > 0;
 		S.cursor = p.cursor || S.cursor; S.snap = typeof p.snap === "number" ? p.snap : 1;
 		S.exportName = p.exportName || ""; $("exportname").value = S.exportName; $("exportname").placeholder = S.name;
+		delete S.settings.isoOrigin; delete S.settings.isoTilt; // the last project's: this one's own, or none (an old iso project is 30°)
 		Object.assign(S.settings, defaultSettings(), p.settings || {});
 		S.bundleId = typeof p.bundleId === "string" && p.bundleId ? p.bundleId : newUUID();
 		S.active = null; S.selected.clear(); S.edit = false; S.elemSel.clear();
@@ -312,6 +318,8 @@
 		if (!S.settings.projection) S.settings.projection = "oblique";
 		TS.Proj.ensure(S.settings, S.art);
 		const p = TS.Proj.of(S.settings, S.art);
+		// The lit preview's light stays over the same spot of the canvas (it lives in world px, which now draw elsewhere).
+		if (renderer && output && output.light.on && String(renderer.proj.matrix) !== String(p.matrix)) { const l = output.light, c = renderer.proj.toCanvas([l.x, l.y, 0]), q = p.toWorld(c[0], c[1], 0); l.x = q[0]; l.y = q[1]; }
 		if (renderer) renderer.proj = p;
 		TS.Shape.proj = p;
 		if ($("s_proj")) $("s_proj").value = p.kind;
@@ -344,7 +352,7 @@
 		pushUndo();
 		S.settings.projection = kind;
 		if (kind === "iso") { S.settings.isoOrigin = TS.Proj.defaultOrigin(S.art ? S.art.w : 256); S.settings.isoTilt = S.settings.isoTilt == null ? TS.Proj.DEFAULT_TILT : TS.Proj.tilt(S.settings.isoTilt); }
-		else { delete S.settings.isoOrigin; delete S.settings.isoTilt; }
+		else delete S.settings.isoOrigin; // the tilt stays: coming back to Isometric finds it
 		syncProjection();
 		renderer.fit(); zoomLabel();
 		changed(); clearTimeout(processTimer); processNow();
@@ -514,9 +522,10 @@
 		pieceInfo();
 		const st = S.result.stats;
 		holeCells = null;
+		const off = TS.Process.offPlan(S.objects, S.result.w, S.result.proj);
 		$("stats").innerHTML = `covered ${st.covered} px · <b class="${st.unfilled ? "bad" : ""}">holes ${st.unfilled}</b> (+${st.filled} filled)` +
 			(st.unfilled ? `<button id="b_nexthole" title="Show the next uncovered spot in both views">next hole ›</button>` : "") +
-			` · geometry off the art ${st.unused} px${st.over ? ` · <b class="bad">${st.over} px above 255</b>` : ""} · ${Math.round(performance.now() - t0)} ms`;
+			` · geometry off the art ${st.unused} px${st.over ? ` · <b class="bad">${st.over} px above 255</b>` : ""}${off.length ? ` · <b class="bad" title="${esc(off.map((o) => o.name).join(", "))}: past the floor plan (the orange lines in the view). The part past it draws and has maps, but no footprint or collision.">${off.length} model${off.length > 1 ? "s" : ""} off the floor plan</b>` : ""} · ${Math.round(performance.now() - t0)} ms`;
 		if (st.unfilled) $("b_nexthole").onclick = nextHole;
 		tileProblems();
 		asepriteSoon();
@@ -803,8 +812,10 @@
 		} else {
 			if (!S.selected.size) return;
 			pushUndo();
+			const gone = S.objects.filter((o) => S.selected.has(o.id));
 			S.objects = S.objects.filter((o) => !S.selected.has(o.id));
 			S.selected.clear(); S.active = null;
+			toast(`Deleted ${gone.length === 1 ? gone[0].name : gone.length + " models"}. Ctrl+Z brings ${gone.length === 1 ? "it" : "them"} back.`);
 		}
 		changed();
 	}
@@ -1637,6 +1648,9 @@
 		for (let x = x0; x <= x1; x += 32) seg([x, y0, 0], [x, y1, 0], c);
 		for (let y = y0; y <= y1; y += 32) seg([x0, y, 0], [x1, y, 0], c);
 		for (let i = 0; i < 4; i++) seg(corner[i], corner[(i + 1) % 4], cb);
+		// The floor plan's edges (world X 0 and W, Y 0): past them a model has no footprint or collision.
+		const plan = [1, 0.6, 0.2, 0.6], far = Math.max(y1, 32);
+		seg([0, 0, 0], [0, far, 0], plan); seg([W, 0, 0], [W, far, 0], plan); seg([0, 0, 0], [W, 0, 0], plan);
 	}
 	function buildGeometry() {
 		const triParts = [], lineParts = [], points = [], dots = [], grid = [], overlay = [], hov = { lines: [], points: [] };
@@ -2333,6 +2347,7 @@
 		};
 		canvas.addEventListener("pointerup", release);
 		// The view gizmo's balls (drawAxes) act on press: the svg is rebuilt on every redraw, so a click event would be lost.
+		bindGizmo();
 		$("axes").addEventListener("pointerdown", (e) => {
 			const g = e.target.closest && e.target.closest("[data-gv]");
 			if (!g) return;
@@ -2498,7 +2513,7 @@
 		if (ctrl) return;
 		if (k === "escape") {
 			if (S.loopCut) { S.loopCut = false; loopHover = null; hint(); dirty = true; }
-			$("help").classList.remove("open"); toggleAddMenu(false);
+			toggleAddMenu(false);
 			return;
 		}
 		if (e.shiftKey && k === "a") { toggleAddMenu(true); e.preventDefault(); return; }
@@ -2548,7 +2563,7 @@
 	function panels() {
 		document.body.classList.toggle("editing", S.edit);
 		document.body.classList.toggle("noart", !S.art);
-		document.querySelectorAll(".editonly [data-act]").forEach((b) => b.classList.toggle("on", b.dataset.act === S.elemMode));
+		document.querySelectorAll(".editonly [data-act]").forEach((b) => b.classList.toggle("on", b.dataset.act === "gizmo" ? S.gizmo : b.dataset.act === S.elemMode));
 		// Outliner: click selects (Shift/Ctrl+click toggles), double-click renames, the eye hides / shows; the filter box narrows it.
 		const list = $("outliner"), filter = $("outfilter").value.trim().toLowerCase(), keepScroll = list.scrollTop;
 		list.innerHTML = "";
@@ -2695,7 +2710,14 @@
 	}
 
 	function toggleAddMenu(show) { $("addmenu").classList.toggle("open", show); }
-	function toggleHelp() { $("help").classList.toggle("open"); }
+	// The rest of the page goes inert while Help is open, so Tab and clicks stay in it; focus goes back where it was on closing.
+	let helpReturn = null;
+	function toggleHelp() {
+		const open = $("help").classList.toggle("open");
+		for (const el of document.querySelectorAll("header, main, footer")) el.inert = open;
+		if (open) { helpReturn = document.activeElement; $("help_card").focus(); }
+		else if (helpReturn) { helpReturn.focus(); helpReturn = null; }
+	}
 
 	// --- boot ---
 
@@ -2731,11 +2753,75 @@
 		svg.innerHTML = html;
 	}
 
+	// Gizmos (models and edit mode) at the middle of the selected elements (where Move / Scale / Turn pivot): an arrow per axis moves, a box on it
+	// scales along it, a ring turns about it, the centre dot moves freely. Each press starts the ordinary modal tool with the axis
+	// locked, so snapping, Esc, undo and the status line all behave as they do from the keys.
+	const GIZ = { arrow: 78, box: 50, ring: 60 };
+	function gizmoPivot() {
+		// The tools' own pivot: the middle of the selected elements; for whole models, the middle of them at their base.
+		if (S.edit && !S.elemSel.size) return null;
+		const pts = [];
+		for (const o of editTargets()) for (const i of selVerts(o)) pts.push(o.verts[i]);
+		if (!pts.length) return null;
+		const b = pointBounds(pts);
+		return [0, 1, 2].map((k) => (k === 2 && !S.edit ? b.min[k] : (b.min[k] + b.max[k]) / 2));
+	}
+	function drawGizmo() {
+		const svg = $("edit_gizmo");
+		const idle = !S.gizmo || modal || knife || S.armed || S.loopCut || pencil || S.tool === "stamp" || (TS.AnimUI && TS.AnimUI.on) || !(renderer.free.blend === 0 || (S.stay3d && renderer.free.blend >= 1));
+		const P = idle ? null : gizmoPivot(), s0 = P && renderer.toScreen(P);
+		const dirs = s0 ? [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map((a) => { const s = renderer.toScreen(v3.add(P, v3.scale(a, 32))); return s ? [s[0] - s0[0], s[1] - s0[1]] : [0, 0]; }) : [];
+		const ppu = Math.max(0, ...dirs.map((d) => Math.hypot(d[0], d[1]))) / 32;
+		if (!s0 || !(ppu > 0) || !isFinite(ppu)) { if (svg.firstChild) svg.replaceChildren(); return; }
+		const view = renderer.ray(s0[0], s0[1]).d, at = (u, r) => [s0[0] + u[0] * r, s0[1] + u[1] * r];
+		let rings = "", arrows = "", boxes = "";
+		for (let k = 0; k < 3; k++) {
+			const col = `var(--ax-${"xyz"[k]})`, name = "XYZ"[k], len = Math.hypot(dirs[k][0], dirs[k][1]);
+			// Turn ring: a circle in the plane across axis k, only while it faces the viewer enough to drag.
+			if (Math.abs(view[k]) > 0.3) {
+				const u = (k + 1) % 3, v = (k + 2) % 3, pts = [], R = GIZ.ring / ppu;
+				for (let i = 0; i < 48; i++) {
+					const t = (i / 48) * Math.PI * 2, p = P.slice();
+					p[u] += Math.cos(t) * R; p[v] += Math.sin(t) * R;
+					const s = renderer.toScreen(p);
+					if (s) pts.push(s.join(","));
+				}
+				if (pts.length === 48) rings += `<polygon points="${pts.join(" ")}" fill="none" stroke="transparent" stroke-width="12" data-g="turn:${k}"><title>Turn about ${name}</title></polygon><polygon points="${pts.join(" ")}" fill="none" style="stroke:${col}" stroke-width="1.6" stroke-opacity="0.75" pointer-events="none"/>`;
+			}
+			// Arrow and box along axis k, unless it points too nearly at the viewer to have a direction on screen.
+			if (len < ppu * 32 * 0.25) continue;
+			const u = [dirs[k][0] / len, dirs[k][1] / len], a = at(u, 10), tip = at(u, GIZ.arrow), bx = at(u, GIZ.box), n = [-u[1], u[0]];
+			arrows += `<line x1="${a[0]}" y1="${a[1]}" x2="${tip[0]}" y2="${tip[1]}" stroke="transparent" stroke-width="12" data-g="move:${k}"><title>Move along ${name}</title></line>` +
+				`<line x1="${a[0]}" y1="${a[1]}" x2="${tip[0]}" y2="${tip[1]}" style="stroke:${col}" stroke-width="2" pointer-events="none"/>` +
+				`<polygon points="${tip.join(",")} ${tip[0] - u[0] * 11 + n[0] * 5},${tip[1] - u[1] * 11 + n[1] * 5} ${tip[0] - u[0] * 11 - n[0] * 5},${tip[1] - u[1] * 11 - n[1] * 5}" style="fill:${col}" pointer-events="none"/>`;
+			boxes += `<rect x="${bx[0] - 5}" y="${bx[1] - 5}" width="10" height="10" style="fill:${col}" stroke="rgba(0,0,0,0.6)" data-g="scale:${k}"><title>Scale along ${name}</title></rect>`;
+		}
+		svg.innerHTML = rings + arrows + boxes + `<circle cx="${s0[0]}" cy="${s0[1]}" r="6" fill="#fff" fill-opacity="0.85" stroke="rgba(0,0,0,0.6)" data-g="move:free"><title>Move freely (across the ground, or the view plane)</title></circle>`;
+	}
+	// A press on a gizmo handle begins the matching tool with the pointer captured by the view, so its moves and release drive it.
+	function bindGizmo() {
+		$("edit_gizmo").addEventListener("pointerdown", (e) => {
+			const g = e.target.closest && e.target.closest("[data-g]");
+			if (!g || e.button !== 0 || modal) return;
+			e.preventDefault(); e.stopPropagation();
+			const [tool, k] = g.dataset.g.split(":"), canvas = $("view");
+			canvas.focus();
+			try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* synthetic or already-released pointer */ }
+			mouse = localPoint(e); lastEvent = e;
+			pointers.set(e.pointerId, mouse.slice());
+			beginModal({ move: "grab", scale: "scale", turn: "rotate" }[tool]);
+			if (!modal) return;
+			if (k !== "free") modal.axis = "xyz"[k];
+			modal.dragRelease = true;
+			updateModal(e);
+		});
+	}
+
 	// Draw the model view now (frame() calls it when something changed; a hidden tab gets no animation frames).
 	function drawNow() {
 		dirty = false;
 		renderer.draw(buildGeometry(), { backdrop: true, opacity: TS.AnimUI && TS.AnimUI.painting && !S.edit ? 1 : S.opacity, shade: S.shade, xray: S.xray, belowZ: S.belowZ, refs: S.refs.filter((r) => r.visible) });
-		drawAxes(); drawPencil(); if (TS.AnimUI) TS.AnimUI.draw(); if (exchange) exchange.drawPreview();
+		drawAxes(); drawGizmo(); drawPencil(); if (TS.AnimUI) TS.AnimUI.draw(); if (exchange) exchange.drawPreview();
 	}
 	function frame() {
 		if (anim) anim();
@@ -2755,6 +2841,7 @@
 			zoomin: () => zoomStep(...viewCentre(), 1), zoomout: () => zoomStep(...viewCentre(), -1),
 			pixel: () => zoomAt(...viewCentre(), Math.max(1, Math.round(renderer.cam.zoom))), frame: frameSelection,
 			stay3d: () => toggleStay3d(),
+			gizmo: () => { S.gizmo = !S.gizmo; document.querySelectorAll('[data-act="gizmo"]').forEach((b) => b.classList.toggle("on", S.gizmo)); dirty = true; status(S.gizmo ? "Gizmos on: drag an arrow to move, a box to scale, a ring to turn the selection." : "Gizmos off."); },
 			"view-front": (e) => setView(e && e.ctrlKey ? "back" : "front"), "view-right": (e) => setView(e && e.ctrlKey ? "left" : "right"), "view-top": (e) => setView(e && e.ctrlKey ? "bottom" : "top"), unlockview: unlockView, ortho: toggleOrtho,
 			fit: () => { if (S.stay3d) toggleStay3d(false); fitView(); },
 		};
@@ -2797,6 +2884,7 @@
 		$("mb_ok").onclick = () => { if (modal) confirmModal(); else if (knife) { knifeApply(); modalBar(); } };
 		$("mb_cancel").onclick = () => { if (knife && !modal) { knife = null; dirty = true; modalBar(); hint(); } else cancelModal(); };
 		renderer = new TS.Renderer($("view"));
+		renderer.fitInsets = () => [$("palette"), $("nav")].map((el) => el.offsetWidth ? el.offsetWidth + 16 : 0);
 		renderer.setArt(null, 256, 256);
 		syncProjection();
 		output = new TS.Output($("out"));
@@ -2806,7 +2894,7 @@
 		window.addEventListener("keydown", onKey);
 		window.addEventListener("blur", () => { spaceDown = false; if (exchange?.draft) exchange.draft.pointer = null; if (pencil) { if (pencil.pointer !== null) clearPencil(); pointers.clear(); pinch = null; press = null; marquee(null); } });
 		window.addEventListener("keyup", (e) => { if (e.key === " ") spaceDown = false; if (modal && (e.key === "Shift" || e.key === "Control")) updateModal(e); });
-		window.addEventListener("resize", () => { dirty = true; if (S.result) output.render(); });
+		window.addEventListener("resize", () => { if (renderer.isFitted()) { renderer.fit(); zoomLabel(); } dirty = true; if (S.result) output.render(); });
 		$("f_tileset").onchange = (e) => e.target.files[0] && openTilesetFile(e.target.files[0]);
 		$("f_project").onchange = async (e) => e.target.files[0] && openProject(await readFile(e.target.files[0], true));
 		$("f_ref").onchange = async (e) => {
@@ -2845,7 +2933,9 @@
 		};
 		$("exportname").onkeydown = (e) => { e.stopPropagation(); if (e.key === "Enter") { $("exportname").onchange(); exportMaps("bundle"); } else if (e.key === "Escape") $("exportname").blur(); };
 		$("b_help").onclick = toggleHelp;
-		$("help").onclick = toggleHelp;
+		$("help_close").onclick = toggleHelp;
+		$("help").onclick = (e) => { if (e.target === $("help")) toggleHelp(); };
+		$("help").addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Escape" || e.key === "F1") { toggleHelp(); e.preventDefault(); } }); // no shortcuts reach the models behind it
 		for (const b of document.querySelectorAll("#outmodes button[data-mode]")) b.onclick = () => setOutMode(b.dataset.mode);
 		initModeTabs();
 			$("lightz").oninput = () => { output.light.z = parseFloat($("lightz").value); $("lightz_v").textContent = output.light.z; output.render(); };
