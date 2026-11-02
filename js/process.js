@@ -801,7 +801,8 @@
 				return {
 					names: p.names, models: p.objs.map((oi) => idx.get(oi)), kind,
 					z: [round2(Math.min(...zs)), round2(Math.max(...zs))],
-					base: rowsOf.length ? Math.max(...rowsOf) : 0, back: rowsOf.length ? Math.min(...rowsOf) : 0,
+					// reduce, not a spread: a big floor piece has more rows here than a call can take as arguments.
+					base: rowsOf.reduce((a, b) => Math.max(a, b), 0), back: rowsOf.length ? rowsOf.reduce((a, b) => Math.min(a, b), Infinity) : 0,
 					outline: outlineOf([...floorPoints], r.w), cells: [...cells.values()],
 				};
 			}),
