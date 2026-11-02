@@ -13,6 +13,11 @@
 (function () {
 	const v3 = TS.v3;
 	const ZOOMS = [0.25, 0.5, 1, 2, 3, 4, 6, 8, 12, 16, 24, 32];
+	// One colour channel (art value c) of a lit pixel.
+	const litChannel = (c, metal, ambient, shade, spec) => {
+		const a = c / 255, f0 = 0.04 + (a - 0.04) * metal;
+		return (a * (1 - metal) * (ambient + 2.2 * shade) + a * metal * ambient * 0.6 + f0 * spec * 2.2 * shade) * 255;
+	};
 
 	class Output {
 		constructor(canvas) {
@@ -391,18 +396,19 @@
 		}
 
 		_pixels(img, fromY = 0, toY = img.height) {
-			const r = this.result, d = img.data, art = r.art.data, cut = this.settings.alphaCut, flat = this.proj().toMapNormal([0, 0, 1]);
-			if (fromY === 0) this._ptab = this.mode === "lit" && this.shadows && this.usePrisms ? TS.Prism.table(this.prisms(), this.light) : null;
-			for (let py = fromY; py < toY; py++)
+			const r = this.result, d = img.data, art = r.art.data, cut = this.settings.alphaCut, proj = this.proj(), flat = proj.toMapNormal([0, 0, 1]), lit = this.mode === "lit";
+			if (fromY === 0) this._ptab = lit && this.shadows && this.usePrisms ? TS.Prism.table(this.prisms(), this.light) : null;
+			for (let py = fromY; py < toY; py++) {
+				const y = Math.min(r.h-1, Math.floor((py+.5)*r.h/img.height));
 				for (let px = 0; px < img.width; px++) {
-					const x = Math.min(r.w-1, Math.floor((px+.5)*r.w/img.width)), y = Math.min(r.h-1, Math.floor((py+.5)*r.h/img.height));
+					const x = Math.min(r.w-1, Math.floor((px+.5)*r.w/img.width));
 					const i = y * r.w + x, o = (py * img.width + px) * 4, source = i * 4;
 					if (r.alpha[i] <= cut) {
-						if (this.mode === "lit") { const f = this._floor(x + 0.5, y + 0.5, 0); d[o] = d[o + 1] = f * 34; d[o + 2] = f * 40; d[o + 3] = 255; }
-						else d.set([22, 22, 27, 255], o);
+						if (lit) { const f = this._floor(x + 0.5, y + 0.5, 0, proj); d[o] = d[o + 1] = f * 34; d[o + 2] = f * 40; d[o + 3] = 255; }
+						else { d[o] = d[o + 1] = 22; d[o + 2] = 27; d[o + 3] = 255; }
 						continue;
 					}
-					if (this.mode === "lit") { this._lit(r, i, x, y, art[source], art[source + 1], art[source + 2], d, o); continue; }
+					if (lit) { this._lit(r, i, x, y, art[source], art[source + 1], art[source + 2], d, o, proj); continue; }
 					const has = !isNaN(r.height[i]);
 					const a = [art[source], art[source + 1], art[source + 2]];
 					switch (this.mode) {
@@ -426,40 +432,42 @@
 						}
 					}
 				}
+			}
 		}
 
 		// Floor-light term for empty canvas, so the light's reach shows.
-		_floor(x, y, h) {
-			const l = this.light, q = this.proj().toWorld(x, y, h), dx = l.x - q[0], dy = l.y - q[1], dz = l.z - h, dist = Math.hypot(dx, dy, dz);
+		_floor(x, y, h, proj) {
+			const l = this.light, q = proj.toWorld(x, y, h), dx = l.x - q[0], dy = l.y - q[1], dz = l.z - h, dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
 			const att = Math.max(0, 1 - dist / l.radius);
 			return 0.4 + 2 * att * att * (dz / dist);
 		}
 
 		// The lit colour of art pixel i into d at o. Runs per pixel: plain numbers, arrays only for a shadow test.
-		_lit(r, i, x, y, a0, a1, a2, d, o) {
-			const has = !isNaN(r.height[i]), h = has ? r.height[i] : 0, N = this.litNormal, light = this.light, proj = this.proj();
+		_lit(r, i, x, y, a0, a1, a2, d, o, proj) {
+			const has = !isNaN(r.height[i]), h = has ? r.height[i] : 0, N = this.litNormal, light = this.light;
 			const nx = has ? N[i * 3] : 0, ny = has ? N[i * 3 + 1] : 0, nz = has ? N[i * 3 + 2] : 1;
 			const p = proj.toWorld(x + 0.5, y + 0.5, h);
-			const tx = light.x - p[0], ty = light.y - p[1], tz = light.z - p[2], dist = Math.hypot(tx, ty, tz), inv = 1 / dist, lx = tx * inv, ly = ty * inv, lz = tz * inv;
+			const tx = light.x - p[0], ty = light.y - p[1], tz = light.z - p[2], dist = Math.sqrt(tx * tx + ty * ty + tz * tz), inv = 1 / dist, lx = tx * inv, ly = ty * inv, lz = tz * inv;
 			const att = Math.max(0, 1 - dist / light.radius) ** 2;
 			let shade = Math.max(0, nx * lx + ny * ly + nz * lz) * att;
 			if (shade > 0 && this.shadows && this._shadowed(r, p, [tx, ty, tz])) shade = 0;
-			const rough = has ? r.rough[i] : 1, metal = has ? r.metal[i] : 0, ambient = this.ambient, v = proj.viewer;
-			const hx = lx + v[0], hy = ly + v[1], hz = lz + v[2], hl = Math.hypot(hx, hy, hz), ndh = hl > 1e-12 ? nx * (hx / hl) + ny * (hy / hl) + nz * (hz / hl) : 0;
-			const shin = Math.max(2, 2 / Math.max(0.02, rough ** 4) - 2);
-			const spec = Math.pow(Math.max(0, ndh), shin) * ((shin + 8) / (8 * Math.PI)) * 0.25;
-			const channel = (c) => {
-				const a = c / 255, f0 = 0.04 + (a - 0.04) * metal;
-				return (a * (1 - metal) * (ambient + 2.2 * shade) + a * metal * ambient * 0.6 + f0 * spec * 2.2 * shade) * 255;
-			};
-			d[o] = channel(a0); d[o + 1] = channel(a1); d[o + 2] = channel(a2); d[o + 3] = 255;
+			const metal = has ? r.metal[i] : 0, ambient = this.ambient;
+			// The highlight is scaled by shade, so out of the light (most pixels, usually) there's none to work out.
+			let spec = 0;
+			if (shade > 0) {
+				const rough = has ? r.rough[i] : 1, v = proj.viewer;
+				const hx = lx + v[0], hy = ly + v[1], hz = lz + v[2], hl = Math.sqrt(hx * hx + hy * hy + hz * hz), ndh = hl > 1e-12 ? nx * (hx / hl) + ny * (hy / hl) + nz * (hz / hl) : 0;
+				const shin = Math.max(2, 2 / Math.max(0.02, rough ** 4) - 2);
+				spec = Math.pow(Math.max(0, ndh), shin) * ((shin + 8) / (8 * Math.PI)) * 0.25;
+			}
+			d[o] = litChannel(a0, metal, ambient, shade, spec); d[o + 1] = litChannel(a1, metal, ambient, shade, spec); d[o + 2] = litChannel(a2, metal, ambient, shade, spec); d[o + 3] = 255;
 		}
 
 		// March from the surface point toward the light over the floor heightfield: blocked where a model spans that height.
 		_shadowed(r, p, toL) {
 			const f = r.floor, W = r.w;
 			if (this._ptab) return TS.Prism.shadowed(this._ptab, f, W, p, toL);
-			const steps = Math.ceil(Math.hypot(toL[0], toL[1]));
+			const steps = Math.ceil(Math.sqrt(toL[0] * toL[0] + toL[1] * toL[1]));
 			if (steps < 1) return false;
 			for (let s = 2; s <= steps; s++) {
 				const t = s / steps, x = Math.floor(p[0] + toL[0] * t), y = Math.floor(p[1] + toL[1] * t), z = p[2] + toL[2] * t;

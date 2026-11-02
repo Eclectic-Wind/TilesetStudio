@@ -112,11 +112,11 @@
 	// Same samples as the plain march (1 px steps from the surface point p toward the light, from the 2nd step on) but only those
 	// inside a prism the ray can touch, and below its top / above its bottom, are looked up in the exact spans.
 	function shadowed(tab, f, W, p, toL) {
-		const steps = Math.ceil(Math.hypot(toL[0], toL[1]));
+		const steps = Math.ceil(Math.sqrt(toL[0] * toL[0] + toL[1] * toL[1]));
 		if (steps < 1) return false;
-		const list = tab.bins[binOf(p[0] - tab.light.x, p[1] - tab.light.y)];
+		const dx = p[0] - tab.light.x, dy = p[1] - tab.light.y, list = tab.bins[binOf(dx, dy)];
 		if (!list.length) return false;
-		const D = Math.hypot(p[0] - tab.light.x, p[1] - tab.light.y);
+		const D = Math.sqrt(dx * dx + dy * dy);
 		for (let m = 0; m < list.length; m++) {
 			const pr = list[m];
 			// Sample s is at distance D * (1 - s / steps) from the light; its height is p[2] + toL[2] * s / steps.
@@ -124,6 +124,15 @@
 			let s0 = Math.max(2, Math.floor(steps * (1 - Math.min(D, pr.exit) / D)) - 1);
 			let s1 = Math.min(steps, Math.ceil(steps * (1 - Math.max(0, pr.enter) / D)) + 1);
 			if (D < 1e-6) { s0 = 2; s1 = steps; }
+			// Height along the ray is a straight line, so skip straight to the samples in the prism's height range (a step spare each
+			// side; the check below still has the last word).
+			const rise = toL[2] / steps;
+			if (rise === 0) { if (p[2] > pr.z1 || p[2] < pr.z0) continue; }
+			else {
+				const a = (pr.z0 - p[2]) / rise, b = (pr.z1 - p[2]) / rise;
+				s0 = Math.max(s0, Math.floor(Math.min(a, b)) - 1);
+				s1 = Math.min(s1, Math.ceil(Math.max(a, b)) + 1);
+			}
 			for (let s = s0; s <= s1; s++) {
 				const t = s / steps, z = p[2] + toL[2] * t;
 				if (z > pr.z1 || z < pr.z0) continue;
