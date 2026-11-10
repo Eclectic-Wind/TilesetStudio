@@ -371,5 +371,48 @@ test("an object animation with no armature comes in as a rigid bone and clip", (
 	assert(rig.rigid[o.id], "rigid comes along with the model");
 });
 
+console.log("Inserting and removing frames");
+const keyed = () => { const c = clipOf(6); [0, 2, 3, 5].forEach((f) => R.setKey(c, "b1", f, [f, 0, 0], [0, 0, 0])); return c; };
+const framesOf = (c) => c.tracks.b1.map((k) => k.f).join(",");
+test("insertFrames shifts keys at and after the playhead and grows the clip", () => {
+	const c = keyed();
+	assert.strictEqual(R.insertFrames(c, 2, 1), 1);
+	assert.strictEqual(c.frames, 7);
+	assert.strictEqual(framesOf(c), "0,3,4,6");
+});
+test("insertFrames stops at 64 frames", () => {
+	const c = keyed();
+	c.frames = 64;
+	assert.strictEqual(R.insertFrames(c, 0, 1), 0);
+	assert.strictEqual(framesOf(c), "0,2,3,5");
+	c.frames = 63;
+	assert.strictEqual(R.insertFrames(c, 0, 5), 1);
+	assert.strictEqual(c.frames, 64);
+});
+test("removeFrames drops the keys on the frame and closes the gap", () => {
+	const c = keyed();
+	assert.strictEqual(R.removeFrames(c, 2, 1), 1);
+	assert.strictEqual(c.frames, 5);
+	assert.strictEqual(framesOf(c), "0,2,4");
+});
+test("removeFrames keeps one frame and removes an emptied track", () => {
+	const c = clipOf(1, {});
+	assert.strictEqual(R.removeFrames(c, 0, 1), 0);
+	const d = clipOf(2); R.setKey(d, "b1", 1, [0, 0, 0], [0, 0, 0]);
+	R.removeFrames(d, 1, 1);
+	assert.strictEqual(d.frames, 1);
+	assert(!d.tracks.b1, "the empty track is gone");
+});
+test("insert then remove at the same frame restores the keys", () => {
+	const c = keyed();
+	R.insertFrames(c, 3, 2); R.removeFrames(c, 3, 2);
+	assert.strictEqual(c.frames, 6);
+	assert.strictEqual(framesOf(c), "0,2,3,5");
+});
+test("allKeys names every key inside the clip", () => {
+	const c = keyed(); R.setKey(c, "b2", 1, [0, 0, 0], [0, 0, 0]);
+	assert.strictEqual(R.allKeys(c).length, 5);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

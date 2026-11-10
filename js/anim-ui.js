@@ -674,7 +674,7 @@
 	}
 	// The dopesheet: a ruler to scrub, a row of every keyed frame, and one row per bone. Drag a key to move it (Alt copies), drag across
 	// a row to box-select, Delete removes, Ctrl+C / Ctrl+V copy and paste at the playhead.
-	const FRAME_W = 20;
+	let frameW = TS.clamp(+TS.store.get("tsTlZoom") || 20, 10, 48), tlHover = false; // pixels per frame in the dopesheet, and whether the pointer is over it
 	function timeline() {
 		const el = $("timeline");
 		if (!el || !on) return;
@@ -685,11 +685,12 @@
 		const past = Object.values(c.tracks).some((ks) => ks.some((k) => k.f >= c.frames));
 		const depth = (b) => { let d = 0; for (let p = b.parent && Rig.bone(a, b.parent); p && d < 50; p = p.parent && Rig.bone(a, p.parent)) d++; return d; };
 		const eases = easeTargets().map((k) => k.ease || "linear"), ease = eases.length && eases.every((v) => v === eases[0]) ? eases[0] : "";
-		const diamond = (k, id) => `<i class="kd e-${k.ease || "linear"}${keySel.has(keyName(id, k.f)) ? " sel" : ""}" data-b="${id}" data-f="${k.f}" style="left:${k.f * FRAME_W}px" title="Frame ${k.f + 1}${k.ease ? " · " + k.ease : ""}"></i>`;
+		const diamond = (k, id) => `<i class="kd e-${k.ease || "linear"}${keySel.has(keyName(id, k.f)) ? " sel" : ""}" data-b="${id}" data-f="${k.f}" style="left:${k.f * frameW}px" title="Frame ${k.f + 1}${k.ease ? " · " + k.ease : ""}"></i>`;
 		const all = new Set();
 		for (const ks of Object.values(c.tracks)) for (const k of ks) if (k.f < c.frames) all.add(k.f);
-		const track = `width:${c.frames * FRAME_W}px`;
-		let rows = `<div class="tlrow sum"><div class="tlname" title="Every key on a frame together">All bones${a.bones.length && Object.keys(c.tracks).length ? "" : ' <span class="dim">(no keys yet)</span>'}${a.bones.length ? `<button id="tl_fold" title="${tlCollapsed ? "Show" : "Hide"} the bone rows">${tlCollapsed ? "▸" : "▾"}</button>` : ""}</div><div class="tltrack" style="${track}">${[...all].map((f) => `<i class="kd all${Object.keys(c.tracks).some((id) => keySel.has(keyName(id, f))) ? " sel" : ""}" data-all="1" data-f="${f}" style="left:${f * FRAME_W}px" title="All keys on frame ${f + 1}"></i>`).join("")}</div></div>`;
+		const track = `width:${c.frames * frameW}px`, lblStep = frameW >= 22 ? 1 : frameW >= 14 ? 5 : 10; // wide frames label every frame, narrow ones every 5th / 10th
+		el.style.setProperty("--fw", frameW + "px");
+		let rows = `<div class="tlrow sum"><div class="tlname" title="Every key on a frame together">All bones${a.bones.length && Object.keys(c.tracks).length ? "" : ' <span class="dim">(no keys yet)</span>'}${a.bones.length ? `<button id="tl_fold" title="${tlCollapsed ? "Show" : "Hide"} the bone rows">${tlCollapsed ? "▸" : "▾"}</button>` : ""}</div><div class="tltrack" style="${track}">${[...all].map((f) => `<i class="kd all${Object.keys(c.tracks).some((id) => keySel.has(keyName(id, f))) ? " sel" : ""}" data-all="1" data-f="${f}" style="left:${f * frameW}px" title="All keys on frame ${f + 1}"></i>`).join("")}</div></div>`;
 		if (!tlCollapsed) for (const b of Rig.ordered(a)) rows += `<div class="tlrow${isSel(b.id) ? " on" : ""}" data-bone="${b.id}"><div class="tlname" style="padding-left:${6 + depth(b) * 10}px" title="${esc(b.name)}">${esc(b.name)}</div><div class="tltrack" style="${track}">${(c.tracks[b.id] || []).filter((k) => k.f < c.frames).map((k) => diamond(k, b.id)).join("")}</div></div>`;
 		el.classList.toggle("atrest", restMode);
 		el.innerHTML = `<div class="tlbar"><div class="tlmode" role="group" aria-label="Animate mode"><button id="tl_pose" class="${restMode ? "" : "on"}" aria-pressed="${!restMode}" title="Pose: bones move and keys on this frame (Tab switches)">Pose</button><button id="tl_rest" class="${restMode ? "on" : ""}" aria-pressed="${restMode}" title="Rest pose: reshape the bones themselves; models show at rest and keys don't apply (Tab switches)">Rest</button></div><div class="tlctl"><button id="tl_prev" title="Previous frame (, or Left)">◀</button><button id="tl_play" class="${playing ? "on" : ""}" title="Play / stop (Space)">${playing ? "■" : "▶"}</button><button id="tl_next" title="Next frame (. or Right)">▶▶</button><span class="tlpos" title="Current frame / frames in the clip">${a.frame + 1} / ${c.frames}</span></div>` +
@@ -698,8 +699,9 @@
 			`<button id="tl_onion" class="${showOnion ? "on" : ""}" title="Onion skin: show the models on the previous frame (red) and next frame (green) while stopped">Onion</button>` +
 			`<button id="tl_seam" title="Key the first frame's pose on the last frame, so the loop has no jump (selected bones, or all with keys)">Close loop</button>` +
 			`<button id="tl_mirror" title="Flip this frame's pose across X onto the other side's bones (arm.L and arm.R; selected bones, or all)">Mirror pose</button>` +
+			`<span class="tlzoom" role="group" aria-label="Frames and zoom"><button id="tl_fins" title="Insert a frame at the playhead: later keys move one frame on (up to 64 frames)">+ Frame</button><button id="tl_fdel" title="Remove the playhead's frame and its keys: later keys move one frame back">− Frame</button><button id="tl_zo" title="Narrower frames (Ctrl+wheel over the dopesheet)">−</button><button id="tl_zi" title="Wider frames (Ctrl+wheel over the dopesheet)">+</button></span>` +
 			`<span class="dim tlhint" title="${esc(c.name)} · ${c.fps} fps · ${esc(c.loop || "loop")}. Drag a key to move it, Alt-drag to copy, drag a row to box-select, Delete removes, Ctrl+C / Ctrl+V paste at the playhead, Up / Down jump between keys.${past ? " Some keys lie past the last frame: raise the frame count to see them again." : ""}">${past ? '<span class="warn">keys past the end · </span>' : ""}${esc(c.name)} · ${c.fps} fps · ${esc(c.loop || "loop")}</span></div>` +
-			`<div class="tlgrid"><div class="tlrow ruler"><div class="tlname"></div><div class="tltrack" data-ruler="1" style="${track}">${Array.from({ length: c.frames }, (_, i) => `<span class="${(i + 1) % 5 === 0 || i === 0 ? "" : "minor"}" style="left:${i * FRAME_W}px">${i + 1}</span>`).join("")}</div></div>${rows}<div class="tlhead" id="tl_head" style="left:calc(var(--tl-names) + ${a.frame * FRAME_W}px);width:${FRAME_W}px;height:${(2 + (tlCollapsed ? 0 : a.bones.length)) * 18}px"></div></div>`;
+			`<div class="tlgrid"><div class="tlrow ruler"><div class="tlname"></div><div class="tltrack" data-ruler="1" style="${track}">${Array.from({ length: c.frames }, (_, i) => rulerLabel(i, lblStep)).join("")}</div></div>${rows}<div class="tlhead" id="tl_head" style="left:calc(var(--tl-names) + ${a.frame * frameW}px);width:${frameW}px;height:${(2 + (tlCollapsed ? 0 : a.bones.length)) * 18}px"></div></div>`;
 		$("tl_prev").onclick = () => setFrame(a.frame - 1);
 		$("tl_next").onclick = () => setFrame(a.frame + 1);
 		$("tl_play").onclick = togglePlay;
@@ -717,10 +719,19 @@
 			if (!a.bones.length) return api().toast("Add bones first.", "bad");
 			edit(() => Rig.mirrorPose(a, c, a.frame, boneSel ? selIds() : a.bones.map((b) => b.id)));
 		};
+		$("tl_fins").onclick = insertFrame;
+		$("tl_fdel").onclick = removeFrame;
+		$("tl_zo").onclick = () => zoomTimeline(frameW - 4);
+		$("tl_zi").onclick = () => zoomTimeline(frameW + 4);
+		el.onpointerenter = () => { tlHover = true; };
+		el.onpointerleave = () => { tlHover = false; };
 		if ($("tl_fold")) $("tl_fold").onclick = (e) => { e.stopPropagation(); tlCollapsed = !tlCollapsed; TS.store.set("tsTlRows", tlCollapsed ? "0" : "1"); timeline(); };
 		const grid = el.querySelector(".tlgrid");
 		grid.scrollLeft = sl; grid.scrollTop = st;
 		grid.onpointerdown = gridDown;
+		grid.ondblclick = gridDouble;
+		grid.oncontextmenu = gridMenu;
+		grid.onwheel = (e) => { if (!e.ctrlKey) return; e.preventDefault(); zoomTimeline(frameW * (e.deltaY < 0 ? 1.15 : 1 / 1.15), e.deltaY < 0 ? 1 : -1); };
 		followFrame();
 	}
 	// The keys an ease applies to: those picked, else the selected bones' keys on this frame.
@@ -751,10 +762,88 @@
 		const c = clip(), a = A();
 		edit(() => { const out = Rig.pasteKeys(c, keyClip, a.frame, a); keySel.clear(); for (const p of out) keySel.add(keyName(p.id, p.f)); });
 	}
+	// One ruler number: every frame when there is room, else the first and every 5th / 10th; the others stay blank.
+	function rulerLabel(i, step) {
+		const n = i + 1;
+		if (step > 1 && n !== 1 && n % step) return "";
+		return `<span class="${n % 5 === 0 || n === 1 ? "" : "minor"}" style="left:${i * frameW}px">${n}</span>`;
+	}
+	// Change the frame width (10-48 px, remembered). The scroll scales with it so the view stays on the same frames; the playhead is then
+	// brought back into sight by timeline() -> followFrame(). `dir` makes a small step still move when rounding would hide it.
+	function zoomTimeline(w, dir) {
+		const old = frameW;
+		w = TS.clamp(Math.round(w), 10, 48);
+		if (dir && w === old) w = TS.clamp(old + dir, 10, 48);
+		if (w === old) return;
+		frameW = w;
+		TS.store.set("tsTlZoom", String(w));
+		const g = document.querySelector("#timeline .tlgrid");
+		if (g) g.scrollLeft *= w / old;
+		timeline();
+	}
+	function insertFrame() {
+		const c = clip(), a = A();
+		if (c.frames >= 64) return api().toast("A clip holds 64 frames at most.", "bad");
+		edit(() => { Rig.insertFrames(c, a.frame, 1); keySel.clear(); });
+		api().status(`Inserted a frame at ${a.frame + 1}.`);
+	}
+	function removeFrame() {
+		const c = clip(), a = A();
+		if (c.frames <= 1) return api().toast("A clip keeps at least one frame.", "bad");
+		edit(() => { Rig.removeFrames(c, a.frame, 1); keySel.clear(); a.frame = Math.min(a.frame, c.frames - 1); });
+		api().status(`Removed frame ${a.frame + 1}.`);
+	}
+	// Pick every key in the clip.
+	function pickAllKeys() {
+		keySel.clear();
+		for (const p of Rig.allKeys(clip())) keySel.add(keyName(p.id, p.f));
+		timeline();
+	}
+	// Double-click a key: go to its frame and select its bone.
+	function gridDouble(e) {
+		const kd = e.target.closest(".kd");
+		if (!kd) return;
+		if (kd.dataset.b) { selectBone(kd.dataset.b); S().selected.clear(); }
+		showFrameNow(+kd.dataset.f);
+		api().redrawSoon();
+		render();
+	}
+	// Right-click a key: a small menu of what can be done to the picked keys.
+	function closeKeyMenu() { const m = document.getElementById("tl_menu"); if (m) m.remove(); }
+	function gridMenu(e) {
+		const kd = e.target.closest(".kd[data-b]");
+		closeKeyMenu();
+		if (!kd) return;
+		e.preventDefault();
+		const n = keyName(kd.dataset.b, +kd.dataset.f);
+		if (!keySel.has(n)) { keySel.clear(); keySel.add(n); timeline(); }
+		const eases = easeTargets().map((k) => k.ease || "linear"), cur = eases.length && eases.every((v) => v === eases[0]) ? eases[0] : "";
+		const m = document.createElement("div");
+		m.id = "tl_menu"; m.className = "menu open tlmenu";
+		const items = Rig.EASES.map(([v, t]) => [t, () => setEase(v), v === cur]).concat([null, ["Copy", copyKeys], ["Paste at playhead", pasteKeys, false, !keyClip], ["Delete", deleteKeys]]);
+		for (const it of items) {
+			if (!it) { m.append(document.createElement("hr")); continue; }
+			const b = document.createElement("button");
+			b.textContent = (it[2] ? "✓ " : "") + it[0];
+			b.disabled = !!it[3];
+			b.onclick = () => { closeKeyMenu(); it[1](); };
+			m.append(b);
+		}
+		document.body.append(m);
+		m.style.left = Math.min(e.clientX, innerWidth - m.offsetWidth - 4) + "px";
+		m.style.top = Math.min(e.clientY, innerHeight - m.offsetHeight - 4) + "px";
+		const away = (ev) => {
+			if (ev.type === "keydown" ? ev.key !== "Escape" : m.contains(ev.target)) return;
+			if (ev.type === "keydown") { ev.preventDefault(); ev.stopImmediatePropagation(); }
+			closeKeyMenu();
+			window.removeEventListener("pointerdown", away, true); window.removeEventListener("keydown", away, true);
+		};
+		window.addEventListener("pointerdown", away, true); window.addEventListener("keydown", away, true);
+	}
 	// The playhead alone, for scrubbing and playback: nothing is rebuilt.
 	function movePlayhead() {
 		const c = clip(), head = $("tl_head"), pos = document.querySelector("#timeline .tlpos");
-		if (head) head.style.left = `calc(var(--tl-names) + ${A().frame * FRAME_W}px)`;
+		if (head) head.style.left = `calc(var(--tl-names) + ${A().frame * frameW}px)`;
 		if (pos && c) pos.textContent = `${A().frame + 1} / ${c.frames}`;
 		followFrame();
 	}
@@ -768,7 +857,7 @@
 		const grid = e.currentTarget, c = clip(), a = A(), kd = e.target.closest(".kd"), row = e.target.closest(".tlrow"), name = e.target.closest(".tlname"), inTrack = e.target.closest(".tltrack");
 		if (playing) togglePlay();
 		if (document.activeElement && document.activeElement.closest("#an_body")) document.activeElement.blur(); // the keys that follow are the dopesheet's
-		const frameAt = (x) => { const t = grid.querySelector(".tltrack").getBoundingClientRect(); return TS.clamp(Math.floor((x - t.left) / FRAME_W), 0, c.frames - 1); };
+		const frameAt = (x) => { const t = grid.querySelector(".tltrack").getBoundingClientRect(); return TS.clamp(Math.floor((x - t.left) / frameW), 0, c.frames - 1); };
 		const follow = (move, up) => {
 			grid.setPointerCapture(e.pointerId);
 			grid.onpointermove = move;
@@ -779,8 +868,8 @@
 			if (row.dataset.bone) { selectBone(row.dataset.bone, e.shiftKey || e.ctrlKey || e.metaKey); S().selected.clear(); api().redrawSoon(); render(); }
 			return;
 		}
-		if (!inTrack) return;
-		if (inTrack.dataset.ruler) { // scrub
+		if (!inTrack && !e.target.closest("#tl_head")) return;
+		if (!inTrack || inTrack.dataset.ruler) { // scrub (the ruler, or the playhead line itself)
 			showFrameNow(frameAt(e.clientX));
 			follow((ev) => { const f = frameAt(ev.clientX); if (f !== A().frame) showFrameNow(f); }, () => { if (boneSel) render(); else timeline(); });
 			return;
@@ -796,8 +885,8 @@
 			const moving = marks();
 			let df = 0;
 			follow((ev) => {
-				df = Math.round((ev.clientX - e.clientX) / FRAME_W);
-				for (const m of moving) m.style.transform = `translateX(${df * FRAME_W}px) rotate(45deg)`;
+				df = Math.round((ev.clientX - e.clientX) / frameW);
+				for (const m of moving) m.style.transform = `translateX(${df * frameW}px) rotate(45deg)`;
 			}, (ev) => {
 				if (!df) { if (!add) { A().frame = f; } if (boneSel) render(); else timeline(); api().redrawSoon(); drawPreview(); showFrameArt(); return; }
 				edit(() => {
@@ -1226,6 +1315,7 @@
 		const mod = e.ctrlKey || e.metaKey;
 		if (keySel.size && !e.altKey && !e.shiftKey && !mod && (k === "delete" || k === "x")) { deleteKeys(); stop(); return; }
 		if (keySel.size && k === "escape") { keySel.clear(); timeline(); stop(); return; }
+		if (mod && !e.altKey && !e.shiftKey && k === "a" && (keySel.size || tlHover)) { pickAllKeys(); stop(); return; }
 		if (mod && !e.altKey && !e.shiftKey && k === "c" && keySel.size) { copyKeys(); stop(); return; }
 		if (mod && !e.altKey && !e.shiftKey && k === "v" && keyClip) { pasteKeys(); stop(); return; }
 		if (parentPick && k === "escape") { parentPick = false; api().status("Parenting cancelled."); stop(); return; }

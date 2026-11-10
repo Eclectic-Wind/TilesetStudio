@@ -184,6 +184,29 @@
 		}
 		return out;
 	};
+	// Open n blank frames at `at`: keys on or after it move n later and the clip grows (64 at most; keys pushed off the end are dropped). -> n done.
+	R.insertFrames = (clip, at, n) => {
+		n = Math.max(0, Math.min(n | 0, 64 - clip.frames));
+		if (!n) return 0;
+		for (const id of Object.keys(clip.tracks)) for (const k of clip.tracks[id]) if (k.f >= at) k.f += n;
+		clip.frames += n;
+		for (const id of Object.keys(clip.tracks)) { clip.tracks[id] = clip.tracks[id].filter((k) => k.f < clip.frames); if (!clip.tracks[id].length) delete clip.tracks[id]; }
+		return n;
+	};
+	// Take n frames out at `at`: their keys go, later keys move n earlier, and the clip keeps at least one frame. -> n done.
+	R.removeFrames = (clip, at, n) => {
+		n = Math.max(0, Math.min(n | 0, clip.frames - 1, clip.frames - at));
+		if (!n) return 0;
+		for (const id of Object.keys(clip.tracks)) {
+			clip.tracks[id] = clip.tracks[id].filter((k) => k.f < at || k.f >= at + n);
+			for (const k of clip.tracks[id]) if (k.f >= at) k.f -= n;
+			if (!clip.tracks[id].length) delete clip.tracks[id];
+		}
+		clip.frames -= n;
+		return n;
+	};
+	// Every key in the clip, named for picking.
+	R.allKeys = (clip) => { const out = []; for (const id of Object.keys(clip.tracks)) for (const k of clip.tracks[id]) if (k.f < clip.frames) out.push({ id, f: k.f }); return out; };
 	// The last frame takes the first frame's pose, so a loop has no jump at the seam.
 	R.closeLoop = (clip, ids) => {
 		for (const id of ids) { const p = R.localPose(clip, id, 0); R.setKey(clip, id, clip.frames - 1, p.rot, p.pos); }
