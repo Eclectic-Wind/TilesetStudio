@@ -358,11 +358,20 @@
 		// Each bone's rest is its bind pose (the inverse of its inverse bind matrix), where the skinned vertices are; a bone with no bind
 		// matrix rests where its node stands.
 		const bindWorld = new Map(), skinIbm = new Map(); // node -> bind pose (glTF); skin -> [inverse bind matrix per joint] | null
+		const sceneToMesh = new Map(); // skinned joint node -> matrix taking its scene space into its skin's mesh space
 		for (const s of gl.skins || []) {
 			let ibm = null;
 			if (s.inverseBindMatrices !== undefined) { const d = readAccessor(gl, bufs, s.inverseBindMatrices).data; ibm = s.joints.map((_, k) => d.slice(k * 16, k * 16 + 16)); }
 			skinIbm.set(s, ibm);
 			s.joints.forEach((j, k) => { if (ibm && nodes[j] && !bindWorld.has(j)) bindWorld.set(j, mat4Inv(ibm[k])); });
+			// The bind matrices are in the mesh's own space, which need not be the scene's: a Mixamo / Cinema 4D file keeps its skeleton
+			// in centimetres and its mesh in metres. A joint's scene matrix times its inverse bind matrix is that mesh-to-scene step;
+			// the skin's top joint gives it, and every posed joint is taken back through it (without, the hips jump 100x away).
+			if (ibm) {
+				const inSkin = new Set(s.joints);
+				const k = s.joints.findIndex((j) => { if (!nodes[j]) return false; for (let p = parent[j]; p >= 0; p = parent[p]) if (inSkin.has(p)) return false; return true; });
+				if (k >= 0) { const toMesh = mat4Inv(mat4Mul(worldOf(s.joints[k]), ibm[k])); s.joints.forEach((j) => { if (nodes[j] && !sceneToMesh.has(j)) sceneToMesh.set(j, toMesh); }); }
+			}
 		}
 		for (const i of jointOrder) if (!bindWorld.has(i)) bindWorld.set(i, world[i]);
 
@@ -532,7 +541,7 @@
 					const m = ch ? mat4FromTRS(ch.translation ? sample(ch.translation, time, 3) : t0, ch.rotation ? sample(ch.rotation, time, 4) : q0, ch.scale ? sample(ch.scale, time, 3) : s0) : mat4FromTRS(t0, q0, s0);
 					return (posed[i] = parent[i] >= 0 ? mat4Mul(posedOf(parent[i]), m) : m);
 				};
-				const deform = new Map(jointOrder.map((i) => [i, mat4Mul(posedOf(i), invBind.get(i))]));
+				const deform = new Map(jointOrder.map((i) => [i, mat4Mul(sceneToMesh.has(i) ? mat4Mul(sceneToMesh.get(i), posedOf(i)) : posedOf(i), invBind.get(i))]));
 				for (const i of jointOrder) {
 					const par = nearestJoint(i), L = par >= 0 ? mat4Mul(mat4Inv(deform.get(par)), deform.get(i)) : deform.get(i);
 					const bone = boneOfNode.get(i), hG = mat4Apply(bindWorld.get(i), [0, 0, 0]);

@@ -362,6 +362,18 @@ test("a move under a scaled armature (0.01, as FBX-made files have) keeps its si
 	const end = R.posedObjects(back.objects, animOf(back.rig), clip, clip.frames - 1)[0];
 	o.verts.forEach((p, i) => near(v3sub(end.verts[i], p), [0, -5, 0], 0.01, "moved"));
 });
+test("a skeleton in centimetres over a mesh in metres (Mixamo, Cinema 4D) stays put and keeps its size", () => {
+	// No armature scale: the hip stands 100 units up in the scene, and the inverse bind matrix (scale 100) puts the mesh in metres.
+	const file = gltfOf({ scenes: [{ nodes: [0, 2] }], nodes: [{ name: "Root", children: [1] }, { name: "Hip", translation: [0, 100, 0] }, { name: "Body", mesh: 0, skin: 0 }],
+		meshes: [{ primitives: [{ attributes: { POSITION: 0, JOINTS_0: 2, WEIGHTS_0: 3 }, indices: 1 }] }], skins: [{ joints: [1], inverseBindMatrices: 4 }],
+		animations: [{ samplers: [{ input: 5, output: 6 }], channels: [{ sampler: 0, target: { node: 1, path: "translation" } }] }] },
+		[quad, quadIdx, { data: new Float32Array(16), type: "VEC4" }, { data: new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]), type: "VEC4" },
+			{ data: new Float32Array([100, 0, 0, 0, 0, 100, 0, 0, 0, 0, 100, 0, 0, -100, 0, 1]), type: "MAT4" }, times, { data: new Float32Array([0, 100, 0, 0, 100, 50]), type: "VEC3" }]);
+	const back = TS.Gltf.read(file, { scale: 10 }), clip = back.rig.clips[0], o = back.objects[0], a = animOf(back.rig);
+	const first = R.posedObjects(back.objects, a, clip, 0)[0], end = R.posedObjects(back.objects, a, clip, clip.frames - 1)[0];
+	o.verts.forEach((p, i) => near(first.verts[i], p, 0.01, "first frame at rest"));
+	o.verts.forEach((p, i) => near(v3sub(end.verts[i], p), [0, -5, 0], 0.01, "moved"));
+});
 test("an object animation with no armature comes in as a rigid bone and clip", () => {
 	// A door on a hinge node 2 units along X, swinging 90 degrees about the up axis.
 	const file = gltfOf({ scenes: [{ nodes: [0] }], nodes: [{ name: "Hinge", translation: [2, 0, 0], children: [1] }, { name: "Door", mesh: 0 }], meshes: [{ primitives: [{ attributes: { POSITION: 0 }, indices: 1 }] }],

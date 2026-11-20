@@ -4,6 +4,10 @@ For anyone coming back to Tileset Studio. This covers the most recent updates: *
 
 ## Update log
 
+### 20 Nov 2026: Mixamo-style .glb animations import right
+- Some animated **.glb** files (Mixamo characters, files from Cinema 4D) keep their skeleton in centimetres and their mesh in metres. Imported, the model used to vanish the moment you switched to **Pose**: its hips shot about a hundred times its height into the air. These now import at the right size and place, and their animation plays as it does in Blender.
+- Already imported one? Import the file again to get the fixed clip.
+
 ### 13 Nov 2026: Onion ghosts stay behind your model
 - The **Onion** ghosts no longer cover the model you are posing: they show only where the frames before and after reach past it, so the current pose stays clear to see and grab.
 

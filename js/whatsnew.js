@@ -4,6 +4,17 @@
 (() => {
 	const NEWS = [
 		{
+			id: "2026-11-20",
+			date: "20 Nov 2026",
+			title: "Mixamo-style .glb animations import right",
+			sections: [
+				["Animation", [
+					"Some animated <b>.glb</b> files (Mixamo characters, files from Cinema 4D) keep their skeleton in centimetres and their mesh in metres. Imported, the model used to vanish the moment you switched to <b>Pose</b>: its hips shot about a hundred times its height into the air. These now import at the right size and place, and their animation plays as it does in Blender.",
+					"Already imported one? Import the file again to get the fixed clip.",
+				]],
+			],
+		},
+		{
 			id: "2026-11-13-3",
 			date: "13 Nov 2026",
 			title: "Onion ghosts stay behind your model",
