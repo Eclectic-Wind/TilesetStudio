@@ -1,0 +1,1291 @@
+{
+ "format": "tileset-studio-export",
+ "version": 6,
+ "name": "Iso26Sample",
+ "tile": 32,
+ "canvas": [
+  512,
+  256
+ ],
+ "projection": {
+  "type": "iso",
+  "origin": [
+   256,
+   64
+  ],
+  "tilt": 26
+ },
+ "exported": "2026-10-20T12:00:00.000Z",
+ "bundleId": "a7d3e1c4-52b9-4f60-8c2d-26126126a001",
+ "exportedAt": "2026-10-20T12:00:00.000Z",
+ "studioVersion": "1.0.0",
+ "walkOverHeight": 2,
+ "wallHeight": 48,
+ "wallThickness": 24,
+ "images": "...",
+ "maps": "...",
+ "footprints": {
+  "version": 2,
+  "walkOverHeight": 2,
+  "wallHeight": 48,
+  "wallThickness": 24,
+  "canvas": [
+   512,
+   256
+  ],
+  "tile": 32,
+  "note": "World px: X east, Y south (floor plan), Z up; drawn at canvas (ox + X - Y, oy + sin(26 deg) * (X + Y) - Z), isometric 26 deg tilt. footprint = convex hull on the floor plan; outline = the exact floor outline (a traced mask, not a hull). collision.mode: strip = the importer's 4 px strip along the footprint's south edge; footprint = collision.polygons (floor px) is what the player's 24x12 feet box collides with: the floor where the model's solid spans reach into [step, body] px, sides pulled in 3 px and south edges 8 px north (feet stop 4 px in front, can stand at its back edge); none = never blocks.",
+  "collision": {
+   "step": 4,
+   "body": 40,
+   "feet": [
+    24,
+    12
+   ],
+   "south": 8,
+   "side": 3,
+   "min": 4
+  },
+  "objects": [
+   {
+    "name": "Rug",
+    "solid": true,
+    "z": [
+     0,
+     2
+    ],
+    "footprint": [
+     [
+      36,
+      60
+     ],
+     [
+      92,
+      60
+     ],
+     [
+      92,
+      100
+     ],
+     [
+      36,
+      100
+     ]
+    ],
+    "roughness": 0.7,
+    "metallic": 0,
+    "collision": {
+     "mode": "footprint",
+     "requested": "auto",
+     "polygons": []
+    },
+    "kind": "floor",
+    "kindInferred": true,
+    "walk": "auto",
+    "heightMin": 0,
+    "heightMax": 2,
+    "flat": true,
+    "tags": "",
+    "piece": "",
+    "cells": [
+     [
+      6,
+      3
+     ],
+     [
+      7,
+      3
+     ],
+     [
+      8,
+      3
+     ],
+     [
+      9,
+      3
+     ],
+     [
+      6,
+      4
+     ],
+     [
+      7,
+      4
+     ],
+     [
+      8,
+      4
+     ],
+     [
+      9,
+      4
+     ]
+    ],
+    "pieceIndex": 1,
+    "outline": [
+     [
+      [
+       36,
+       60
+      ],
+      [
+       92,
+       60
+      ],
+      [
+       92,
+       100
+      ],
+      [
+       36,
+       100
+      ]
+     ]
+    ]
+   },
+   {
+    "name": "Table",
+    "solid": true,
+    "z": [
+     0,
+     28
+    ],
+    "footprint": [
+     [
+      116,
+      100
+     ],
+     [
+      164,
+      100
+     ],
+     [
+      164,
+      132
+     ],
+     [
+      116,
+      132
+     ]
+    ],
+    "roughness": 0.7,
+    "metallic": 0,
+    "collision": {
+     "mode": "footprint",
+     "requested": "auto",
+     "polygons": [
+      [
+       [
+        119,
+        100
+       ],
+       [
+        161,
+        100
+       ],
+       [
+        161,
+        124
+       ],
+       [
+        119,
+        124
+       ]
+      ]
+     ]
+    },
+    "kind": "furn",
+    "kindInferred": true,
+    "walk": "auto",
+    "heightMin": 0,
+    "heightMax": 28,
+    "flat": false,
+    "tags": "furniture",
+    "piece": "",
+    "cells": [
+     [
+      7,
+      4
+     ],
+     [
+      8,
+      4
+     ],
+     [
+      9,
+      4
+     ],
+     [
+      10,
+      4
+     ],
+     [
+      7,
+      5
+     ],
+     [
+      8,
+      5
+     ],
+     [
+      9,
+      5
+     ],
+     [
+      8,
+      6
+     ],
+     [
+      9,
+      6
+     ]
+    ],
+    "pieceIndex": 2,
+    "outline": [
+     [
+      [
+       116,
+       100
+      ],
+      [
+       164,
+       100
+      ],
+      [
+       164,
+       132
+      ],
+      [
+       116,
+       132
+      ]
+     ]
+    ]
+   },
+   {
+    "name": "Back wall",
+    "solid": true,
+    "z": [
+     0,
+     56
+    ],
+    "footprint": [
+     [
+      0,
+      146
+     ],
+     [
+      96,
+      146
+     ],
+     [
+      96,
+      154
+     ],
+     [
+      0,
+      154
+     ]
+    ],
+    "roughness": 0.7,
+    "metallic": 0,
+    "collision": {
+     "mode": "footprint",
+     "requested": "auto",
+     "polygons": [
+      [
+       [
+        3,
+        146
+       ],
+       [
+        93,
+        146
+       ],
+       [
+        93,
+        150
+       ],
+       [
+        3,
+        150
+       ]
+      ]
+     ]
+    },
+    "kind": "wall_h",
+    "kindInferred": false,
+    "walk": "auto",
+    "heightMin": 0,
+    "heightMax": 56,
+    "flat": false,
+    "tags": "",
+    "piece": "",
+    "cells": [
+     [
+      3,
+      2
+     ],
+     [
+      4,
+      2
+     ],
+     [
+      5,
+      2
+     ],
+     [
+      3,
+      3
+     ],
+     [
+      4,
+      3
+     ],
+     [
+      5,
+      3
+     ],
+     [
+      6,
+      3
+     ],
+     [
+      3,
+      4
+     ],
+     [
+      4,
+      4
+     ],
+     [
+      5,
+      4
+     ],
+     [
+      6,
+      4
+     ],
+     [
+      5,
+      5
+     ],
+     [
+      6,
+      5
+     ]
+    ],
+    "pieceIndex": 3,
+    "outline": [
+     [
+      [
+       0,
+       146
+      ],
+      [
+       96,
+       146
+      ],
+      [
+       96,
+       154
+      ],
+      [
+       0,
+       154
+      ]
+     ]
+    ]
+   },
+   {
+    "name": "Side wall",
+    "solid": true,
+    "z": [
+     0,
+     48
+    ],
+    "footprint": [
+     [
+      196,
+      42
+     ],
+     [
+      204,
+      42
+     ],
+     [
+      204,
+      138
+     ],
+     [
+      196,
+      138
+     ]
+    ],
+    "roughness": 0.7,
+    "metallic": 0,
+    "collision": {
+     "mode": "footprint",
+     "requested": "footprint",
+     "polygons": [
+      [
+       [
+        199,
+        42
+       ],
+       [
+        201,
+        42
+       ],
+       [
+        201,
+        130
+       ],
+       [
+        199,
+        130
+       ]
+      ]
+     ]
+    },
+    "kind": "wall_v",
+    "kindInferred": false,
+    "walk": "auto",
+    "heightMin": 0,
+    "heightMax": 48,
+    "flat": false,
+    "tags": "",
+    "piece": "",
+    "cells": [
+     [
+      12,
+      3
+     ],
+     [
+      13,
+      3
+     ],
+     [
+      10,
+      4
+     ],
+     [
+      11,
+      4
+     ],
+     [
+      12,
+      4
+     ],
+     [
+      13,
+      4
+     ],
+     [
+      9,
+      5
+     ],
+     [
+      10,
+      5
+     ],
+     [
+      11,
+      5
+     ],
+     [
+      12,
+      5
+     ],
+     [
+      13,
+      5
+     ],
+     [
+      9,
+      6
+     ],
+     [
+      10,
+      6
+     ],
+     [
+      11,
+      6
+     ]
+    ],
+    "pieceIndex": 4,
+    "outline": [
+     [
+      [
+       196,
+       42
+      ],
+      [
+       204,
+       42
+      ],
+      [
+       204,
+       138
+      ],
+      [
+       196,
+       138
+      ]
+     ]
+    ]
+   }
+  ],
+  "pieces": [
+   {
+    "names": [
+     "Rug"
+    ],
+    "models": [
+     0
+    ],
+    "kind": "floor",
+    "z": [
+     0,
+     2
+    ],
+    "base": 99,
+    "back": 60,
+    "outline": [
+     [
+      [
+       36,
+       60
+      ],
+      [
+       92,
+       60
+      ],
+      [
+       92,
+       100
+      ],
+      [
+       36,
+       100
+      ]
+     ]
+    ],
+    "cells": [
+     [
+      6,
+      3
+     ],
+     [
+      7,
+      3
+     ],
+     [
+      8,
+      3
+     ],
+     [
+      9,
+      3
+     ],
+     [
+      6,
+      4
+     ],
+     [
+      7,
+      4
+     ],
+     [
+      8,
+      4
+     ],
+     [
+      9,
+      4
+     ]
+    ]
+   },
+   {
+    "names": [
+     "Table"
+    ],
+    "models": [
+     1
+    ],
+    "kind": "furn",
+    "z": [
+     0,
+     28
+    ],
+    "base": 131,
+    "back": 100,
+    "outline": [
+     [
+      [
+       116,
+       100
+      ],
+      [
+       164,
+       100
+      ],
+      [
+       164,
+       132
+      ],
+      [
+       116,
+       132
+      ]
+     ]
+    ],
+    "cells": [
+     [
+      7,
+      4
+     ],
+     [
+      8,
+      4
+     ],
+     [
+      9,
+      4
+     ],
+     [
+      10,
+      4
+     ],
+     [
+      7,
+      5
+     ],
+     [
+      8,
+      5
+     ],
+     [
+      9,
+      5
+     ],
+     [
+      8,
+      6
+     ],
+     [
+      9,
+      6
+     ]
+    ]
+   },
+   {
+    "names": [
+     "Back wall"
+    ],
+    "models": [
+     2
+    ],
+    "kind": "wall_h",
+    "z": [
+     0,
+     56
+    ],
+    "base": 153,
+    "back": 146,
+    "outline": [
+     [
+      [
+       0,
+       146
+      ],
+      [
+       96,
+       146
+      ],
+      [
+       96,
+       154
+      ],
+      [
+       0,
+       154
+      ]
+     ]
+    ],
+    "cells": [
+     [
+      3,
+      2
+     ],
+     [
+      4,
+      2
+     ],
+     [
+      5,
+      2
+     ],
+     [
+      3,
+      3
+     ],
+     [
+      4,
+      3
+     ],
+     [
+      5,
+      3
+     ],
+     [
+      6,
+      3
+     ],
+     [
+      3,
+      4
+     ],
+     [
+      4,
+      4
+     ],
+     [
+      5,
+      4
+     ],
+     [
+      6,
+      4
+     ],
+     [
+      5,
+      5
+     ],
+     [
+      6,
+      5
+     ]
+    ]
+   },
+   {
+    "names": [
+     "Side wall"
+    ],
+    "models": [
+     3
+    ],
+    "kind": "wall_v",
+    "z": [
+     0,
+     48
+    ],
+    "base": 137,
+    "back": 42,
+    "outline": [
+     [
+      [
+       196,
+       42
+      ],
+      [
+       204,
+       42
+      ],
+      [
+       204,
+       138
+      ],
+      [
+       196,
+       138
+      ]
+     ]
+    ],
+    "cells": [
+     [
+      12,
+      3
+     ],
+     [
+      13,
+      3
+     ],
+     [
+      10,
+      4
+     ],
+     [
+      11,
+      4
+     ],
+     [
+      12,
+      4
+     ],
+     [
+      13,
+      4
+     ],
+     [
+      9,
+      5
+     ],
+     [
+      10,
+      5
+     ],
+     [
+      11,
+      5
+     ],
+     [
+      12,
+      5
+     ],
+     [
+      13,
+      5
+     ],
+     [
+      9,
+      6
+     ],
+     [
+      10,
+      6
+     ],
+     [
+      11,
+      6
+     ]
+    ]
+   }
+  ],
+  "cellOwners": [
+   {
+    "cell": [
+     3,
+     2
+    ],
+    "models": [
+     2
+    ]
+   },
+   {
+    "cell": [
+     4,
+     2
+    ],
+    "models": [
+     2
+    ]
+   },
+   {
+    "cell": [
+     5,
+     2
+    ],
+    "models": [
+     2
+    ]
+   },
+   {
+    "cell": [
+     3,
+     3
+    ],
+    "models": [
+     2
+    ]
+   },
+   {
+    "cell": [
+     4,
+     3
+    ],
+    "models": [
+     2
+    ]
+   },
+   {
+    "cell": [
+     5,
+     3
+    ],
+    "models": [
+     2
+    ]
+   },
+   {
+    "cell": [
+     6,
+     3
+    ],
+    "models": [
+     0,
+     2
+    ]
+   },
+   {
+    "cell": [
+     7,
+     3
+    ],
+    "models": [
+     0
+    ]
+   },
+   {
+    "cell": [
+     8,
+     3
+    ],
+    "models": [
+     0
+    ]
+   },
+   {
+    "cell": [
+     9,
+     3
+    ],
+    "models": [
+     0
+    ]
+   },
+   {
+    "cell": [
+     12,
+     3
+    ],
+    "models": [
+     3
+    ]
+   },
+   {
+    "cell": [
+     13,
+     3
+    ],
+    "models": [
+     3
+    ]
+   },
+   {
+    "cell": [
+     3,
+     4
+    ],
+    "models": [
+     2
+    ]
+   },
+   {
+    "cell": [
+     4,
+     4
+    ],
+    "models": [
+     2
+    ]
+   },
+   {
+    "cell": [
+     5,
+     4
+    ],
+    "models": [
+     2
+    ]
+   },
+   {
+    "cell": [
+     6,
+     4
+    ],
+    "models": [
+     0,
+     2
+    ]
+   },
+   {
+    "cell": [
+     7,
+     4
+    ],
+    "models": [
+     0,
+     1
+    ]
+   },
+   {
+    "cell": [
+     8,
+     4
+    ],
+    "models": [
+     0,
+     1
+    ]
+   },
+   {
+    "cell": [
+     9,
+     4
+    ],
+    "models": [
+     0,
+     1
+    ]
+   },
+   {
+    "cell": [
+     10,
+     4
+    ],
+    "models": [
+     1,
+     3
+    ]
+   },
+   {
+    "cell": [
+     11,
+     4
+    ],
+    "models": [
+     3
+    ]
+   },
+   {
+    "cell": [
+     12,
+     4
+    ],
+    "models": [
+     3
+    ]
+   },
+   {
+    "cell": [
+     13,
+     4
+    ],
+    "models": [
+     3
+    ]
+   },
+   {
+    "cell": [
+     5,
+     5
+    ],
+    "models": [
+     2
+    ]
+   },
+   {
+    "cell": [
+     6,
+     5
+    ],
+    "models": [
+     2
+    ]
+   },
+   {
+    "cell": [
+     7,
+     5
+    ],
+    "models": [
+     1
+    ]
+   },
+   {
+    "cell": [
+     8,
+     5
+    ],
+    "models": [
+     1
+    ]
+   },
+   {
+    "cell": [
+     9,
+     5
+    ],
+    "models": [
+     1,
+     3
+    ]
+   },
+   {
+    "cell": [
+     10,
+     5
+    ],
+    "models": [
+     3
+    ]
+   },
+   {
+    "cell": [
+     11,
+     5
+    ],
+    "models": [
+     3
+    ]
+   },
+   {
+    "cell": [
+     12,
+     5
+    ],
+    "models": [
+     3
+    ]
+   },
+   {
+    "cell": [
+     13,
+     5
+    ],
+    "models": [
+     3
+    ]
+   },
+   {
+    "cell": [
+     8,
+     6
+    ],
+    "models": [
+     1
+    ]
+   },
+   {
+    "cell": [
+     9,
+     6
+    ],
+    "models": [
+     1,
+     3
+    ]
+   },
+   {
+    "cell": [
+     10,
+     6
+    ],
+    "models": [
+     3
+    ]
+   },
+   {
+    "cell": [
+     11,
+     6
+    ],
+    "models": [
+     3
+    ]
+   }
+  ],
+  "clashes": [
+   {
+    "cell": [
+     6,
+     3
+    ],
+    "models": [
+     0,
+     2
+    ],
+    "samePiece": false
+   },
+   {
+    "cell": [
+     6,
+     4
+    ],
+    "models": [
+     0,
+     2
+    ],
+    "samePiece": false
+   },
+   {
+    "cell": [
+     7,
+     4
+    ],
+    "models": [
+     0,
+     1
+    ],
+    "samePiece": false
+   },
+   {
+    "cell": [
+     8,
+     4
+    ],
+    "models": [
+     0,
+     1
+    ],
+    "samePiece": false
+   },
+   {
+    "cell": [
+     9,
+     4
+    ],
+    "models": [
+     0,
+     1
+    ],
+    "samePiece": false
+   },
+   {
+    "cell": [
+     10,
+     4
+    ],
+    "models": [
+     1,
+     3
+    ],
+    "samePiece": false
+   },
+   {
+    "cell": [
+     9,
+     5
+    ],
+    "models": [
+     1,
+     3
+    ],
+    "samePiece": false
+   },
+   {
+    "cell": [
+     9,
+     6
+    ],
+    "models": [
+     1,
+     3
+    ],
+    "samePiece": false
+   }
+  ]
+ }
+}

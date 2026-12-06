@@ -1,6 +1,8 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "studio", "runtimeExecutable": "npx", "runtimeArgs": ["--yes", "http-server", "-p", "8123", "-c-1", "."], "port": 8123 }
+    { "name": "studio", "runtimeExecutable": "npx", "runtimeArgs": ["--yes", "http-server", "-p", "8123", "-c-1", "."], "port": 8123 },
+    { "name": "lighting", "runtimeExecutable": "npx", "runtimeArgs": ["--yes", "http-server", "../LightingStudio", "-p", "8125", "-c-1"], "port": 8125 },
+    { "name": "polygons", "runtimeExecutable": "npx", "runtimeArgs": ["--yes", "http-server", "C:/Users/Asus/AppData/Local/Temp/claude/d6b1b0be7ea0ce2a/e0e3d40a-0f65-4342-ab44-a92d6a1636d2/scratchpad", "-p", "8127", "-c-1"], "port": 8127 }
   ]
 }
